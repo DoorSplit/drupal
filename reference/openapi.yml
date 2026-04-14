@@ -1,0 +1,2360 @@
+openapi: "3.0.3"
+info:
+  title: DoorSplit API
+  description: |
+    Event management backend for venues, bands, promoters, and ticket sales.
+
+    ## Authentication
+
+    The API supports two authentication methods:
+
+    - **Bearer Token (JWT)** — Obtained via OIDC login. Used by frontend users.
+      Send as `Authorization: Bearer <token>` header.
+    - **Admin API Key** — Super admin key for full access.
+      Send as `X-Api-Key: <key>` header.
+
+    Most endpoints accept either method. Some are public (no auth required),
+    some require a specific auth type. See each endpoint's security section.
+
+    ### Authorization model
+
+    - **Super admin** (API key): Full access to all endpoints.
+    - **Org admin**: Can manage their organization, its events, and members.
+    - **Event collaborator** (admin/manager): Can manage the event, scan tickets, issue guest tickets.
+    - **Authenticated user**: Can view/purchase tickets, manage own profile, view own orgs.
+    - **Public**: Can list/view events and validate tickets.
+  version: "2.0.0"
+  contact:
+    name: DoorSplit
+
+servers:
+  - url: https://{api_id}.execute-api.us-east-1.amazonaws.com
+    description: AWS API Gateway
+    variables:
+      api_id:
+        default: "REPLACE_ME"
+
+security:
+  - BearerAuth: []
+  - ApiKeyAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: OIDC access token (RS256 JWT)
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: Super admin API key
+
+  schemas:
+    Organization:
+      type: object
+      properties:
+        org_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        type:
+          type: string
+          enum: [band, promoter, venue, company, other]
+        description:
+          type: string
+        website:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        logo_url:
+          type: string
+          format: uri
+          description: Present on GET when a logo exists (short-lived presigned URL)
+        image_url:
+          type: string
+          format: uri
+          description: Hero / band / venue photo when set (short-lived presigned URL)
+
+    User:
+      type: object
+      description: |
+        Canonical DoorSplit user. Multiple OIDC identities (Google, email
+        OTP, passkey, etc.) are automatically linked by verified email into
+        a single user record.
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          description: DoorSplit canonical user ID (stable across all login methods)
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone:
+          type: string
+        picture:
+          type: string
+          format: uri
+          description: Profile picture URL (merged from identity provider)
+        linked_identities:
+          type: array
+          description: OIDC identity providers linked to this account
+          items:
+            $ref: "#/components/schemas/LinkedIdentity"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        organizations:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserOrgAssociation"
+
+    LinkedIdentity:
+      type: object
+      properties:
+        external_id:
+          type: string
+          description: OIDC provider's unique ID for this user
+        idp_provider:
+          type: string
+          description: "Identity provider (e.g. google, email_otp, passkey)"
+        linked_at:
+          type: string
+          format: date-time
+
+    UserOrgAssociation:
+      type: object
+      properties:
+        user_id:
+          type: string
+        org_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [admin, read_only]
+        created_at:
+          type: string
+          format: date-time
+
+    Event:
+      type: object
+      description: |
+        Full event object returned to privileged callers (org admins, event
+        collaborators, super admins). Public callers receive only the fields
+        listed in EventPublic.
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        org_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        venue:
+          type: string
+        venue_address:
+          type: string
+        event_date:
+          type: string
+          format: date-time
+        door_time:
+          type: string
+        start_time:
+          type: string
+        end_time:
+          type: string
+        price:
+          type: string
+          description: Full (door) price
+        tier1_price:
+          type: string
+          nullable: true
+          description: Early-bird price (cheapest tier)
+        tier1_end_date:
+          type: string
+          format: date-time
+          nullable: true
+          description: ISO 8601 cutoff — tier 1 price valid before this date
+        tier2_price:
+          type: string
+          nullable: true
+          description: Mid-tier price
+        tier2_end_date:
+          type: string
+          format: date-time
+          nullable: true
+          description: ISO 8601 cutoff — tier 2 price valid before this date
+        currency:
+          type: string
+        capacity:
+          type: integer
+          description: "**Private** — only visible to org admins and event collaborators"
+        tickets_sold:
+          type: integer
+          description: "**Private** — only visible to org admins and event collaborators"
+        guest_ticket_limit:
+          type: integer
+          description: "**Private** — max guest tickets for this event (default 5)"
+        guest_tickets_issued:
+          type: integer
+          description: "**Private** — number of guest tickets already issued"
+        status:
+          type: string
+          enum: [draft, published, cancelled, completed]
+          description: "**Private** — only visible to org admins and event collaborators"
+        collaborators:
+          type: array
+          description: "**Private** — only included for org admins and event collaborators"
+          items:
+            $ref: "#/components/schemas/EventCollaborator"
+        created_at:
+          type: string
+          format: date-time
+          description: "**Private** — only visible to org admins and event collaborators"
+        updated_at:
+          type: string
+          format: date-time
+          description: "**Private** — only visible to org admins and event collaborators"
+
+    EventPublic:
+      type: object
+      description: |
+        Public-facing event object. Private fields (capacity, tickets_sold,
+        guest_ticket_limit, guest_tickets_issued, status, collaborators,
+        created_at, updated_at) are omitted.
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        org_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        venue:
+          type: string
+        venue_address:
+          type: string
+        event_date:
+          type: string
+          format: date-time
+        door_time:
+          type: string
+        start_time:
+          type: string
+        end_time:
+          type: string
+        price:
+          type: string
+          description: Full (door) price
+        tier1_price:
+          type: string
+          nullable: true
+        tier1_end_date:
+          type: string
+          format: date-time
+          nullable: true
+        tier2_price:
+          type: string
+          nullable: true
+        tier2_end_date:
+          type: string
+          format: date-time
+          nullable: true
+        currency:
+          type: string
+
+    Ticket:
+      type: object
+      properties:
+        ticket_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+        group_id:
+          type: string
+          format: uuid
+          description: All tickets from the same purchase share a group_id. One QR code per group.
+        status:
+          type: string
+          enum: [valid, used, cancelled]
+        ticket_type:
+          type: string
+          enum: [paid, guest]
+          description: Whether the ticket was purchased or issued as a guest comp
+        purchase_type:
+          type: string
+          enum: [online, door]
+          description: How the ticket was purchased — "online" for web checkout, "door" for at-the-door QR payment
+        price_paid:
+          type: string
+        price_tier:
+          type: string
+          enum: [tier1, tier2, full, guest]
+          description: Which pricing tier was applied at purchase time
+        currency:
+          type: string
+        qr_code_key:
+          type: string
+        qr_code_url:
+          type: string
+          description: Pre-signed S3 URL (only on GET single ticket)
+        scanned_at:
+          type: string
+          format: date-time
+          nullable: true
+        scanned_by:
+          type: string
+          nullable: true
+        purchased_at:
+          type: string
+          format: date-time
+
+    TicketGroup:
+      type: object
+      description: Summary of a ticket group (all tickets from one purchase)
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+        ticket_type:
+          type: string
+        total:
+          type: integer
+          description: Total tickets in the group
+        valid:
+          type: integer
+          description: Tickets still valid (not yet scanned)
+        used:
+          type: integer
+          description: Tickets already scanned
+        cancelled:
+          type: integer
+        is_valid:
+          type: boolean
+          description: True if at least one ticket is still valid
+        qr_code_url:
+          type: string
+          description: Pre-signed S3 URL for the group QR code
+        tickets:
+          type: array
+          items:
+            type: object
+            properties:
+              ticket_id:
+                type: string
+              status:
+                type: string
+              scanned_at:
+                type: string
+                nullable: true
+
+    TicketGroupScanResult:
+      type: object
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        admitted:
+          type: integer
+          description: Number of tickets marked as used in this scan
+        admitted_ticket_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        remaining:
+          type: integer
+          description: Valid tickets still remaining after this scan
+        total:
+          type: integer
+        scanned_at:
+          type: string
+          format: date-time
+        scanned_by:
+          type: string
+        message:
+          type: string
+
+    EventCollaborator:
+      type: object
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        collaborator_id:
+          type: string
+          description: "user:{user_id} or org:{org_id}"
+        collaborator_type:
+          type: string
+          enum: [user, organization]
+        user_id:
+          type: string
+          nullable: true
+        org_id:
+          type: string
+          format: uuid
+          nullable: true
+        role:
+          type: string
+          enum: [admin, manager]
+          description: "admin: can edit event; manager: can view details and scan tickets"
+        revenue_share_percent:
+          type: number
+          description: "Percentage of ticket revenue (org collaborators only). Owner org gets the remainder."
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    UploadRequest:
+      type: object
+      required: [content_type, file_size]
+      properties:
+        content_type:
+          type: string
+          enum: [image/png, image/jpeg, application/pdf]
+        file_size:
+          type: integer
+          description: File size in bytes (max 5 MB)
+          maximum: 5242880
+
+    UploadResponse:
+      type: object
+      properties:
+        upload_url:
+          type: string
+          description: Pre-signed S3 PUT URL (expires in 15 min)
+        s3_key:
+          type: string
+        content_type:
+          type: string
+        method:
+          type: string
+          enum: [PUT]
+        max_file_size_bytes:
+          type: integer
+
+    ImageInfo:
+      type: object
+      properties:
+        logo_url:
+          type: string
+          description: Pre-signed download URL (1 hour)
+        image_url:
+          type: string
+          description: Pre-signed download URL for org hero/band/venue image (1 hour)
+        poster_url:
+          type: string
+          description: Pre-signed download URL (1 hour)
+        content_type:
+          type: string
+        s3_key:
+          type: string
+
+    DoorPaymentCheckout:
+      type: object
+      description: Response when mode is "checkout" (QR code flow)
+      properties:
+        mode:
+          type: string
+          enum: [checkout]
+        session_id:
+          type: string
+          description: Stripe Checkout Session ID (use for polling)
+        checkout_url:
+          type: string
+          format: uri
+          description: Stripe hosted checkout URL (encoded in the QR code)
+        qr_code_data_uri:
+          type: string
+          description: "Base64-encoded PNG QR code as a data URI (data:image/png;base64,…). Display directly in an <img> tag."
+        event_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+        unit_price:
+          type: string
+          description: Price per ticket at the current tier
+        total_amount:
+          type: string
+          description: Total charge amount (unit_price × quantity)
+        price_tier:
+          type: string
+          enum: [tier1, tier2, full]
+        currency:
+          type: string
+        expires_in_minutes:
+          type: integer
+          description: How long the checkout session remains valid
+
+    DoorPaymentTapToPay:
+      type: object
+      description: Response when mode is "tap_to_pay" (Stripe Terminal NFC flow)
+      properties:
+        mode:
+          type: string
+          enum: [tap_to_pay]
+        payment_intent_id:
+          type: string
+          description: Stripe PaymentIntent ID (use for polling or Terminal SDK)
+        client_secret:
+          type: string
+          description: PaymentIntent client_secret — pass to Stripe Terminal SDK to collect NFC payment
+        event_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+        unit_price:
+          type: string
+        total_amount:
+          type: string
+          description: Total charge amount (unit_price × quantity)
+        price_tier:
+          type: string
+          enum: [tier1, tier2, full]
+        currency:
+          type: string
+
+    DoorPaymentStatus:
+      type: object
+      properties:
+        session_id:
+          type: string
+        event_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, processing, completed, expired]
+          description: |
+            - **pending**: buyer hasn't paid yet
+            - **processing**: Stripe confirmed payment, tickets being issued
+            - **completed**: tickets created, buyer can enter
+            - **expired**: checkout session timed out
+        message:
+          type: string
+          description: Human-readable status message for the door manager
+        tickets:
+          type: array
+          description: Present only when status is "completed"
+          items:
+            type: object
+            properties:
+              ticket_id:
+                type: string
+                format: uuid
+              status:
+                type: string
+              ticket_type:
+                type: string
+        quantity:
+          type: integer
+          description: Number of tickets issued (only when status is "completed")
+
+    FeeBreakdown:
+      type: object
+      description: Service fee breakdown for a ticket purchase
+      properties:
+        face_value_cents:
+          type: integer
+          description: Total face value of tickets (what the organizer receives)
+        service_fee_cents:
+          type: integer
+          description: "Service & Processing Fee shown to buyer (platform fee + Stripe passthrough)"
+        buyer_total_cents:
+          type: integer
+          description: Total amount the buyer is charged
+        platform_fee_cents:
+          type: integer
+          description: "DoorSplit platform fee ($1/ticket + 2% of face value)"
+        stripe_fee_cents:
+          type: integer
+          description: Estimated Stripe processing fee (2.9% + $0.30)
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+
+paths:
+  # ── Organizations ──────────────────────────────────────────────────────
+
+  /organizations:
+    post:
+      summary: Create an organization
+      description: |
+        Any authenticated user can create an org. If created with a user JWT,
+        the caller is automatically added as org admin.
+      tags: [Organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type]
+              properties:
+                name:
+                  type: string
+                type:
+                  type: string
+                  enum: [band, promoter, venue, company, other]
+                description:
+                  type: string
+                website:
+                  type: string
+      responses:
+        "201":
+          description: Organization created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      summary: List organizations
+      description: |
+        Admin: returns all organizations.
+        User: returns only organizations the user belongs to.
+      tags: [Organizations]
+      responses:
+        "200":
+          description: List of organizations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Organization"
+
+  /organizations/{org_id}:
+    parameters:
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Get an organization
+      description: "Requires: org member or admin."
+      tags: [Organizations]
+      responses:
+        "200":
+          description: Organization details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+        "403":
+          description: Forbidden — not a member
+        "404":
+          description: Not found
+    put:
+      summary: Update an organization
+      description: "Requires: org admin or super admin."
+      tags: [Organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                type:
+                  type: string
+                description:
+                  type: string
+                website:
+                  type: string
+      responses:
+        "200":
+          description: Updated organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+    delete:
+      summary: Delete an organization
+      description: "Requires: super admin API key only."
+      tags: [Organizations]
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: Organization deleted
+
+  /organizations/{org_id}/users:
+    parameters:
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Add a user to an organization
+      description: "Requires: org admin or super admin."
+      tags: [Organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id:
+                  type: string
+                  description: OIDC external_id of the user
+                role:
+                  type: string
+                  enum: [admin, read_only]
+                  default: read_only
+      responses:
+        "201":
+          description: User added to organization
+    get:
+      summary: List users in an organization
+      description: "Requires: org member or super admin."
+      tags: [Organizations]
+      responses:
+        "200":
+          description: List of user-org associations
+
+  /organizations/{org_id}/users/{user_id}:
+    parameters:
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      summary: Remove a user from an organization
+      description: "Requires: org admin or super admin."
+      tags: [Organizations]
+      responses:
+        "200":
+          description: User removed
+
+  /organizations/{org_id}/logo:
+    parameters:
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Request a presigned URL to upload a logo
+      description: |
+        Requires: org admin or super admin.
+        Returns a presigned S3 PUT URL. Upload the file with a PUT request
+        to that URL, setting the Content-Type header to match content_type.
+        Accepted types: image/png, image/jpeg, application/pdf. Max 5 MB.
+      tags: [Organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadRequest"
+      responses:
+        "200":
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResponse"
+    get:
+      summary: Get organization logo download URL
+      description: "Requires: org member or super admin."
+      tags: [Organizations]
+      responses:
+        "200":
+          description: Presigned download URL for the logo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageInfo"
+        "404":
+          description: No logo uploaded
+    delete:
+      summary: Delete organization logo
+      description: "Requires: org admin or super admin."
+      tags: [Organizations]
+      responses:
+        "200":
+          description: Logo deleted
+
+  /organizations/{org_id}/image:
+    parameters:
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Request a presigned URL to upload an org image
+      description: |
+        Requires: org admin or super admin.
+        Upload a hero-style image (band photo, venue exterior, etc.) separate from the org logo.
+        Returns a presigned S3 PUT URL. Upload with PUT and Content-Type matching content_type.
+        Same file rules as logo: image/png, image/jpeg, or application/pdf. Max 5 MB.
+      tags: [Organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadRequest"
+      responses:
+        "200":
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResponse"
+    get:
+      summary: Get organization image download URL
+      description: "Requires: org member or super admin."
+      tags: [Organizations]
+      responses:
+        "200":
+          description: Presigned download URL for the org image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageInfo"
+        "404":
+          description: No image uploaded
+    delete:
+      summary: Delete organization image
+      description: "Requires: org admin or super admin."
+      tags: [Organizations]
+      responses:
+        "200":
+          description: Image deleted
+
+  /organizations/{org_id}/stripe-connect:
+    parameters:
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Create or resume Stripe Connect onboarding
+      description: |
+        Requires: org admin or super admin.
+        Creates a Stripe Connected Account (Standard type) for the organization
+        if one doesn't exist, then returns an Account Link URL for the org admin
+        to complete onboarding on Stripe's hosted page.
+        If the org already has an account but hasn't finished onboarding, returns
+        a fresh Account Link to resume.
+      tags: [Organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_url, return_url]
+              properties:
+                refresh_url:
+                  type: string
+                  format: uri
+                  description: URL to redirect to if the user needs to restart onboarding
+                return_url:
+                  type: string
+                  format: uri
+                  description: URL to redirect to after completing onboarding
+      responses:
+        "201":
+          description: Onboarding link created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  account_id:
+                    type: string
+                    description: Stripe Connected Account ID
+                  onboarding_url:
+                    type: string
+                    format: uri
+                    description: Redirect the org admin to this URL
+        "404":
+          description: Organization not found
+    get:
+      summary: Get Stripe Connect status
+      description: "Requires: org admin or super admin."
+      tags: [Organizations]
+      responses:
+        "200":
+          description: Stripe Connect onboarding status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connected:
+                    type: boolean
+                  account_id:
+                    type: string
+                  charges_enabled:
+                    type: boolean
+                  details_submitted:
+                    type: boolean
+                  payouts_enabled:
+                    type: boolean
+
+  /organizations/{org_id}/payouts/instant:
+    parameters:
+      - name: org_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Request instant payout for an event
+      description: |
+        Requires: org admin or super admin.
+
+        Triggers an immediate transfer of ticket revenue for a specific event
+        to the organization's connected Stripe account. A 3% convenience fee
+        is deducted (1.5% to Stripe, 1.5% platform margin).
+
+        Standard payouts (on event completion) are free. Use this endpoint
+        when the organizer needs funds before the event is marked completed.
+      tags: [Organizations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_id]
+              properties:
+                event_id:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Instant payout processed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transfer_id:
+                    type: string
+                    format: uuid
+                  event_id:
+                    type: string
+                  org_id:
+                    type: string
+                  payout_type:
+                    type: string
+                    enum: [instant]
+                  gross_amount_cents:
+                    type: integer
+                    description: Total face value available
+                  fee_cents:
+                    type: integer
+                    description: 3% convenience fee deducted
+                  fee_percent:
+                    type: string
+                  net_amount_cents:
+                    type: integer
+                    description: Amount transferred to org
+                  currency:
+                    type: string
+                  status:
+                    type: string
+                  stripe_transfer_id:
+                    type: string
+        "400":
+          description: No Stripe account connected or no revenue
+        "409":
+          description: Payout already processed for this event
+
+  # ── Users ──────────────────────────────────────────────────────────────
+
+  /users/me:
+    get:
+      summary: Get current user's profile
+      description: |
+        Returns the authenticated user's DoorSplit profile, including
+        organization memberships. The user_id is a stable UUID that
+        remains the same regardless of which login method was used.
+        Requires a user JWT.
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+    put:
+      summary: Update current user's profile
+      description: |
+        Update the authenticated user's own profile fields.
+        Requires a user JWT.
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+                phone:
+                  type: string
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/me/identities:
+    get:
+      summary: List linked identity providers
+      description: |
+        Returns the identity providers (Google, email OTP, passkey, etc.)
+        linked to the current user's DoorSplit account. Identities are
+        auto-linked when the user logs in with a new provider that shares
+        the same verified email address.
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Linked identities
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user_id:
+                    type: string
+                    format: uuid
+                  email:
+                    type: string
+                    format: email
+                  identities:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        idp_provider:
+                          type: string
+                        linked_at:
+                          type: string
+                          format: date-time
+
+  /users:
+    get:
+      summary: List all users
+      description: "Requires: super admin API key."
+      tags: [Users]
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: List of users
+
+  /users/{user_id}:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: OIDC external_id
+    get:
+      summary: Get a user (includes org associations)
+      description: "Users can view their own profile. Super admin can view any user."
+      tags: [Users]
+      responses:
+        "200":
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "403":
+          description: Forbidden — not your profile
+    put:
+      summary: Update a user
+      description: "Requires: super admin API key."
+      tags: [Users]
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+                phone:
+                  type: string
+      responses:
+        "200":
+          description: Updated user
+    delete:
+      summary: Delete a user
+      description: "Requires: super admin API key."
+      tags: [Users]
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: User deleted
+
+  # ── Public Pages ────────────────────────────────────────────────────────
+
+  /orgs/{slug}:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: URL-friendly organization name (e.g. "the-midnight-club")
+    get:
+      summary: Get public organization profile
+      description: "Public — no authentication required. Fetches organization by slug."
+      tags: [Public]
+      security: []
+      responses:
+        "200":
+          description: Organization profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+        "404":
+          description: Organization not found
+
+  /orgs/{slug}/events:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+        description: URL-friendly organization name
+    get:
+      summary: List published events for an organization
+      description: |
+        Public — no authentication required. Returns only events with status
+        "published". Private fields are omitted (public view only).
+      tags: [Public]
+      security: []
+      responses:
+        "200":
+          description: Published events (public fields only)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EventPublic"
+        "404":
+          description: Organization not found
+
+  /discover/events:
+    get:
+      summary: Discover all published events
+      description: |
+        Public — no authentication required.
+        Returns all events with status "published". Supports filtering by
+        organization and date range using query parameters.
+        Private fields are omitted (public view only).
+      tags: [Public]
+      security: []
+      parameters:
+        - name: org_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Filter by organization ID
+        - name: date_from
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Only events on or after this date (ISO 8601)
+        - name: date_to
+          in: query
+          schema:
+            type: string
+            format: date-time
+          description: Only events on or before this date (ISO 8601)
+      responses:
+        "200":
+          description: Published events (public fields only)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EventPublic"
+
+  # ── Checkout (Stripe) ───────────────────────────────────────────────────
+
+  /checkout/sessions:
+    post:
+      summary: Create a Stripe Checkout Session
+      description: |
+        Public endpoint. Creates a Stripe Checkout Session for purchasing tickets to a published event.
+        The frontend should redirect the user to the returned `checkout_url`.
+
+        **Authenticated (Bearer JWT):** The buyer's account email is used to prefill Stripe Checkout,
+        and tickets are linked to the canonical DoorSplit `user_id`.
+
+        **Not authenticated:** You must send `customer_email`. The backend creates or reuses a
+        DoorSplit user row for that email (guest identity) so tickets appear under the same email
+        after the user signs up later. Stripe Checkout is prefilled with that email.
+      tags: [Checkout]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_id, success_url, cancel_url]
+              properties:
+                event_id:
+                  type: string
+                  format: uuid
+                quantity:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                customer_email:
+                  type: string
+                  format: email
+                  description: |
+                    **Required when the request has no Bearer token.** Buyer email for Stripe prefill
+                    and for creating/linking a DoorSplit user before payment. Ignored when authenticated
+                    (account email is used instead).
+                success_url:
+                  type: string
+                  format: uri
+                  description: URL to redirect to after successful payment. Stripe will append `?session_id={CHECKOUT_SESSION_ID}`.
+                cancel_url:
+                  type: string
+                  format: uri
+                  description: URL to redirect to if the user cancels checkout.
+      responses:
+        "201":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id:
+                    type: string
+                    description: Stripe Checkout Session ID
+                  checkout_url:
+                    type: string
+                    format: uri
+                    description: URL to redirect the user to for payment
+                  fee_breakdown:
+                    $ref: "#/components/schemas/FeeBreakdown"
+        "400":
+          description: Invalid request (missing fields, sold out, not published)
+
+  /checkout/fee-estimate:
+    post:
+      summary: Preview fee breakdown before checkout
+      description: |
+        Public — no authentication required.
+        Returns a detailed fee breakdown for a ticket purchase without creating
+        a checkout session. Use this to display the fee breakdown to the buyer
+        before they proceed to checkout.
+
+        **Fee structure:**
+        - Platform fee: $1.00 per ticket + 2% of face value
+        - Stripe processing: $0.30 per transaction + 2.9% of total
+        - Organizer receives: exactly the listed ticket price ($0 platform fee to organizer)
+      tags: [Checkout]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_id]
+              properties:
+                event_id:
+                  type: string
+                  format: uuid
+                quantity:
+                  type: integer
+                  minimum: 1
+                  default: 1
+      responses:
+        "200":
+          description: Fee breakdown
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  event_id:
+                    type: string
+                  unit_price:
+                    type: string
+                  price_tier:
+                    type: string
+                  quantity:
+                    type: integer
+                  currency:
+                    type: string
+                  face_value_cents:
+                    type: integer
+                  service_fee_cents:
+                    type: integer
+                  platform_fee_cents:
+                    type: integer
+                  stripe_fee_cents:
+                    type: integer
+                  buyer_total_cents:
+                    type: integer
+        "404":
+          description: Event not found
+
+  /checkout/sessions/{session_id}:
+    parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Stripe Checkout Session ID
+    get:
+      summary: Get checkout session status and ticket info
+      description: |
+        Public — no authentication required.
+        After Stripe redirects the user back to your success_url, call this endpoint
+        with the session_id to check payment status and retrieve the created ticket(s).
+      tags: [Checkout]
+      security: []
+      responses:
+        "200":
+          description: Session status with ticket info (if paid)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id:
+                    type: string
+                  payment_status:
+                    type: string
+                    enum: [paid, unpaid, no_payment_required]
+                  event_id:
+                    type: string
+                  tickets:
+                    type: array
+                    description: Present only when payment_status is "paid"
+                    items:
+                      type: object
+                      properties:
+                        ticket_id:
+                          type: string
+                        event_id:
+                          type: string
+        "404":
+          description: Session not found
+
+  /webhooks/stripe:
+    post:
+      summary: Stripe webhook receiver
+      description: |
+        Called by Stripe when payment events occur. Not intended to be called
+        by frontend code. Verifies the Stripe-Signature header and processes:
+        - `checkout.session.completed` — creates tickets for online and door QR payments
+        - `payment_intent.succeeded` — creates tickets for Terminal tap-to-pay payments
+      tags: [Checkout]
+      security: []
+      responses:
+        "200":
+          description: Webhook processed
+        "400":
+          description: Invalid signature or payload
+
+  # ── Door Payment (QR scan + Tap to Pay) ─────────────────────────────────
+
+  /terminal/connection-tokens:
+    post:
+      summary: Create a Stripe Terminal connection token
+      description: |
+        Requires: any valid authentication (Bearer JWT or admin API key).
+
+        Returns a short-lived `secret` that the Stripe Terminal SDK uses to
+        authenticate. The frontend should call this on SDK init and whenever
+        the SDK requests a new token (via the `fetchConnectionToken` callback).
+
+        This endpoint is only needed for the **tap_to_pay** mode.
+      tags: [Door Payment]
+      responses:
+        "200":
+          description: Connection token created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  secret:
+                    type: string
+                    description: Pass to the Stripe Terminal SDK
+        "401":
+          description: Unauthorized
+
+  /events/{event_id}/door-payment:
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Create a door payment session (QR scan or Tap to Pay)
+      description: |
+        Requires: event collaborator, org admin, or super admin (door manager).
+
+        Creates a payment session for walk-up ticket purchases at the event.
+        Two modes are available:
+
+        ### mode: "checkout" (default) — QR code scan
+        Returns a Stripe Checkout URL encoded as a QR code (base64 data URI).
+        The buyer scans the QR with their phone camera → Stripe hosted checkout
+        opens → Apple Pay / Google Pay / card. Stripe collects the buyer's
+        email during checkout. Session expires after 30 minutes.
+
+        **Flow:**
+        1. Call this endpoint with `quantity` (and optionally `base_url`)
+        2. Display `qr_code_data_uri` as an `<img>` for the buyer to scan
+        3. Poll `GET …/door-payment/{session_id}/status` every 2–3 seconds
+        4. When status is `completed`, let the buyer in
+
+        ### mode: "tap_to_pay" — Stripe Terminal NFC
+        Returns a PaymentIntent `client_secret` for the Stripe Terminal SDK.
+        The buyer taps their phone or contactless card on the door manager's
+        device. The Terminal SDK provides instant confirmation.
+
+        **Flow:**
+        1. Init Stripe Terminal SDK with `POST /terminal/connection-tokens`
+        2. Call this endpoint with `quantity` and `mode: "tap_to_pay"`
+        3. Pass `client_secret` to Terminal SDK's `collectPaymentMethod`
+        4. SDK confirms payment → show success → let the buyer in
+        5. Webhook creates tickets and sends email in the background
+      tags: [Door Payment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                  description: Number of tickets to purchase
+                mode:
+                  type: string
+                  enum: [checkout, tap_to_pay]
+                  default: checkout
+                  description: |
+                    **checkout** — QR code scan flow (Stripe Checkout Session).
+                    **tap_to_pay** — NFC contactless flow (Stripe Terminal PaymentIntent).
+                base_url:
+                  type: string
+                  format: uri
+                  default: "https://doorsplit.app"
+                  description: Base URL for success/cancel redirects (checkout mode only)
+      responses:
+        "201":
+          description: Door payment created (shape depends on mode)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/DoorPaymentCheckout"
+                  - $ref: "#/components/schemas/DoorPaymentTapToPay"
+        "400":
+          description: Invalid request (sold out, not published, bad quantity/mode)
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden — no event access
+        "404":
+          description: Event not found
+
+  /events/{event_id}/door-payment/{session_id}/status:
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+        description: |
+          The ID returned from create door payment — either a Stripe Checkout
+          Session ID (`cs_…` from checkout mode) or a PaymentIntent ID
+          (`pi_…` from tap_to_pay mode).
+    get:
+      summary: Poll door payment status
+      description: |
+        Requires: event collaborator, org admin, or super admin (door manager).
+
+        Poll this endpoint after creating a door payment session to check
+        whether the buyer has completed payment. Works for both checkout
+        sessions and tap-to-pay payment intents.
+
+        Recommended polling interval is 2–3 seconds. For tap_to_pay mode,
+        the Terminal SDK already provides instant confirmation — this endpoint
+        is optional but useful for verifying ticket creation.
+
+        Once status is `completed`, the response includes the created ticket
+        IDs and a success message — the door manager can let the buyer in.
+      tags: [Door Payment]
+      responses:
+        "200":
+          description: Current payment status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DoorPaymentStatus"
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden — no event access
+        "404":
+          description: Payment session not found or does not belong to this event
+
+  # ── Search ──────────────────────────────────────────────────────────────
+
+  /search/organizations:
+    get:
+      summary: Search organizations by name or slug
+      description: |
+        Requires authentication. Case-insensitive partial match on
+        organization name or slug. Useful for finding orgs to add as
+        event collaborators.
+      tags: [Search]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+          description: Search term (min 2 characters)
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 50
+          description: Max results to return
+      responses:
+        "200":
+          description: Matching organizations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        org_id:
+                          type: string
+                          format: uuid
+                        name:
+                          type: string
+                        slug:
+                          type: string
+                        type:
+                          type: string
+        "400":
+          description: Query too short
+        "401":
+          description: Unauthorized
+
+  /search/users:
+    get:
+      summary: Search users by email or name
+      description: |
+        Requires authentication. Case-insensitive partial match on
+        user email, name, first_name, or last_name. Useful for finding
+        users to add as event collaborators.
+      tags: [Search]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+          description: Search term (min 2 characters)
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 50
+          description: Max results to return
+      responses:
+        "200":
+          description: Matching users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user_id:
+                          type: string
+                        email:
+                          type: string
+                          format: email
+                        first_name:
+                          type: string
+                        last_name:
+                          type: string
+        "400":
+          description: Query too short
+        "401":
+          description: Unauthorized
+
+  # ── Events ─────────────────────────────────────────────────────────────
+
+  /events:
+    post:
+      summary: Create an event
+      description: "Requires: org admin of the event's org, or super admin."
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, org_id, venue, event_date, price]
+              properties:
+                name:
+                  type: string
+                org_id:
+                  type: string
+                  format: uuid
+                description:
+                  type: string
+                venue:
+                  type: string
+                venue_address:
+                  type: string
+                event_date:
+                  type: string
+                  format: date-time
+                door_time:
+                  type: string
+                start_time:
+                  type: string
+                end_time:
+                  type: string
+                price:
+                  type: number
+                  description: Full (door) price
+                tier1_price:
+                  type: number
+                  description: Early-bird price (cheapest)
+                tier1_end_date:
+                  type: string
+                  format: date-time
+                  description: Tier 1 valid until this date
+                tier2_price:
+                  type: number
+                  description: Mid-tier price
+                tier2_end_date:
+                  type: string
+                  format: date-time
+                  description: Tier 2 valid until this date
+                currency:
+                  type: string
+                  default: USD
+                capacity:
+                  type: integer
+                guest_ticket_limit:
+                  type: integer
+                  default: 5
+                  description: Max guest (comp) tickets for this event
+      responses:
+        "201":
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Event"
+    get:
+      summary: List events
+      description: |
+        Public — no authentication required, but private fields (capacity,
+        tickets_sold, guest_ticket_limit, guest_tickets_issued, status,
+        created_at, updated_at) are only included when the caller is the
+        event's org admin, an event collaborator, or a super admin.
+      tags: [Events]
+      security:
+        - {}
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      parameters:
+        - name: org_id
+          in: query
+          schema:
+            type: string
+          description: Filter by organization
+      responses:
+        "200":
+          description: |
+            List of events. Unauthenticated callers receive EventPublic fields
+            only; privileged callers receive full Event objects.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      oneOf:
+                        - $ref: "#/components/schemas/Event"
+                        - $ref: "#/components/schemas/EventPublic"
+
+  /events/{event_id}:
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Get an event
+      description: |
+        Public — no authentication required. Returns public fields for
+        unauthenticated callers. Org admins, event collaborators, and super
+        admins also receive private fields (capacity, tickets_sold,
+        guest_ticket_limit, guest_tickets_issued, status, collaborators,
+        created_at, updated_at).
+      tags: [Events]
+      security:
+        - {}
+        - BearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: |
+            Event details. Privileged callers receive the full Event object
+            including collaborators; public callers receive EventPublic only.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/Event"
+                  - $ref: "#/components/schemas/EventPublic"
+    put:
+      summary: Update an event
+      description: |
+        Requires: event collaborator (admin/manager), org admin, or super admin.
+
+        **Revenue payouts:** When the status is changed to `completed`, the
+        platform automatically calculates total ticket revenue and executes
+        Stripe Transfers to each collaborator organization based on their
+        `revenue_share_percent`. The owner organization receives the remainder.
+        Payouts are only triggered once; subsequent updates to a completed event
+        will not re-trigger them.
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                venue:
+                  type: string
+                venue_address:
+                  type: string
+                event_date:
+                  type: string
+                door_time:
+                  type: string
+                start_time:
+                  type: string
+                end_time:
+                  type: string
+                price:
+                  type: number
+                tier1_price:
+                  type: number
+                tier1_end_date:
+                  type: string
+                  format: date-time
+                tier2_price:
+                  type: number
+                tier2_end_date:
+                  type: string
+                  format: date-time
+                currency:
+                  type: string
+                capacity:
+                  type: integer
+                guest_ticket_limit:
+                  type: integer
+                  description: Max guest (comp) tickets for this event
+                status:
+                  type: string
+                  enum: [draft, published, cancelled, completed]
+      responses:
+        "200":
+          description: Updated event
+    delete:
+      summary: Delete an event
+      description: "Requires: event collaborator (admin), org admin, or super admin."
+      tags: [Events]
+      responses:
+        "200":
+          description: Event deleted
+
+  /events/{event_id}/guest-tickets:
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Issue a free guest ticket for an event
+      description: |
+        Requires: event collaborator, org admin, or super admin.
+        Creates a complimentary ticket (price $0, tier "guest") for the
+        given email address. If the email belongs to an existing DoorSplit
+        user, the ticket is linked to their account. If not, a new guest
+        user record is created automatically (not associated with any org).
+        Each event has a guest_ticket_limit (default 5).
+        Returns 409 if the limit has been reached.
+      tags: [Tickets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  description: Email of the person receiving the guest ticket
+                issued_by:
+                  type: string
+                  description: Defaults to authenticated user if omitted
+      responses:
+        "201":
+          description: Guest ticket issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "409":
+          description: Guest ticket limit reached
+
+  /events/{event_id}/poster:
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Request a presigned URL to upload an event poster
+      description: |
+        Requires: event collaborator, org admin, or super admin.
+        Returns a presigned S3 PUT URL. Upload the file with a PUT request
+        to that URL, setting the Content-Type header to match content_type.
+        Accepted types: image/png, image/jpeg, application/pdf. Max 5 MB.
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadRequest"
+      responses:
+        "200":
+          description: Presigned upload URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResponse"
+    get:
+      summary: Get event poster download URL
+      description: |
+        Requires: event collaborator, org admin, or super admin.
+        Returns a presigned S3 GET URL (AWS Signature Version 4; typically expires in ~1 hour).
+        Call again to refresh. The object must exist (upload PUT must succeed with the same
+        Content-Type as used when requesting the upload URL).
+      tags: [Events]
+      responses:
+        "200":
+          description: Presigned download URL for the poster
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageInfo"
+        "404":
+          description: No poster uploaded
+    delete:
+      summary: Delete event poster
+      description: "Requires: event collaborator, org admin, or super admin."
+      tags: [Events]
+      responses:
+        "200":
+          description: Poster deleted
+
+  /events/{event_id}/collaborators:
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Add a collaborator (user or organization) to an event
+      description: "Requires: event collaborator (admin), org admin, or super admin."
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                user_id:
+                  type: string
+                  description: Provide user_id OR org_id (mutually exclusive)
+                org_id:
+                  type: string
+                  format: uuid
+                  description: Provide org_id OR user_id (mutually exclusive)
+                role:
+                  type: string
+                  enum: [admin, manager]
+                  default: manager
+                  description: "admin: can edit event; manager: can view details and scan tickets"
+                revenue_share_percent:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: "Percentage of ticket revenue for this org (org collaborators only). Owner org gets the remainder."
+      responses:
+        "201":
+          description: Collaborator added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventCollaborator"
+    get:
+      summary: List event collaborators
+      description: "Requires: event collaborator, org admin, or super admin."
+      tags: [Events]
+      responses:
+        "200":
+          description: List of event collaborators
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EventCollaborator"
+
+  /events/{event_id}/collaborators/{collaborator_id}:
+    parameters:
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: collaborator_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: "Format: user:{user_id} or org:{org_id}"
+    put:
+      summary: Update a collaborator's role and/or revenue share
+      description: "Requires: event collaborator (admin), org admin, or super admin."
+      tags: [Events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum: [admin, manager]
+                revenue_share_percent:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: "Org collaborators only. Total across all collaborators cannot exceed 100%."
+      responses:
+        "200":
+          description: Role updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventCollaborator"
+    delete:
+      summary: Remove a collaborator from an event
+      description: "Requires: event collaborator (admin), org admin, or super admin."
+      tags: [Events]
+      responses:
+        "200":
+          description: Collaborator removed
+
+  # ── Tickets ────────────────────────────────────────────────────────────
+
+  /tickets:
+    post:
+      summary: Purchase a ticket
+      description: |
+        Any authenticated user can purchase a ticket. With a user JWT, the
+        ticket is purchased for the authenticated user (user_id is taken from
+        the token). With an admin API key, user_id must be provided in the body.
+      tags: [Tickets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_id]
+              properties:
+                event_id:
+                  type: string
+                  format: uuid
+                user_id:
+                  type: string
+                  description: Required for admin API key. Ignored for JWT (uses token subject).
+      responses:
+        "201":
+          description: Ticket purchased
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+    get:
+      summary: List tickets
+      description: |
+        Admin: can filter by event_id, user_id, or list all.
+        User: returns only the authenticated user's own tickets.
+      tags: [Tickets]
+      parameters:
+        - name: event_id
+          in: query
+          schema:
+            type: string
+          description: Filter by event (admin only)
+        - name: user_id
+          in: query
+          schema:
+            type: string
+          description: Filter by user (admin only)
+      responses:
+        "200":
+          description: List of tickets
+
+  /tickets/{ticket_id}:
+    parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Get a ticket (includes pre-signed QR code URL)
+      description: "Users can view their own tickets. Admin can view any ticket."
+      tags: [Tickets]
+      responses:
+        "200":
+          description: Ticket details with QR code URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        "403":
+          description: Forbidden — not your ticket
+
+  /tickets/{ticket_id}/scan:
+    parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Scan a ticket at the door
+      description: "Requires: event collaborator, org admin, or super admin."
+      tags: [Tickets]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scanned_by:
+                  type: string
+                  description: Defaults to authenticated user if omitted
+      responses:
+        "200":
+          description: Ticket scanned successfully
+        "409":
+          description: Ticket already used
+        "410":
+          description: Ticket cancelled
+
+  /tickets/{ticket_id}/cancel:
+    parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      summary: Cancel a ticket
+      description: "Users can cancel their own tickets. Admin can cancel any ticket."
+      tags: [Tickets]
+      responses:
+        "200":
+          description: Ticket cancelled
+        "403":
+          description: Forbidden — not your ticket
+
+  /tickets/{ticket_id}/validate:
+    parameters:
+      - name: ticket_id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      summary: Validate a ticket (lightweight check)
+      description: "Public — no authentication required."
+      tags: [Tickets]
+      security: []
+      responses:
+        "200":
+          description: Ticket validity status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket_id:
+                    type: string
+                  status:
+                    type: string
+                  event_id:
+                    type: string
+                  is_valid:
+                    type: boolean
+
+  # ── Ticket Groups ──────────────────────────────────────────────────────
+
+  /ticket-groups/{group_id}:
+    parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      summary: Get ticket group summary
+      description: |
+        Public — no authentication required.
+        Returns the summary of a ticket group: total tickets, how many are
+        valid/used/cancelled, and the list of individual tickets with status.
+        The door scanner calls this after reading the group QR code to show
+        the door person how many tickets remain.
+      tags: [Ticket Groups]
+      security: []
+      responses:
+        "200":
+          description: Ticket group summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketGroup"
+        "404":
+          description: Group not found
+
+  /ticket-groups/{group_id}/scan:
+    parameters:
+      - name: group_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Scan (admit) tickets from a group
+      description: |
+        Requires: event collaborator, org admin, or super admin.
+
+        Admits ``count`` people from a ticket group. The door person scans
+        the group QR code, sees how many tickets remain, then chooses how
+        many to admit (e.g. 3 tickets purchased but only 2 people present).
+
+        The endpoint marks ``count`` valid tickets as "used" and returns
+        the number remaining. If not all party members arrive together,
+        the QR code stays valid for the remaining tickets.
+      tags: [Ticket Groups]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                count:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                  description: Number of tickets to admit from this group
+                scanned_by:
+                  type: string
+                  description: Defaults to authenticated user if omitted
+      responses:
+        "200":
+          description: Tickets scanned successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketGroupScanResult"
+        "404":
+          description: Group not found
+        "409":
+          description: Not enough valid tickets remaining

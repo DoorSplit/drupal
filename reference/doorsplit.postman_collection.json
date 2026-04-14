@@ -1,0 +1,1303 @@
+{
+  "info": {
+    "name": "DoorSplit API",
+    "description": "Event management backend for venues, bands, promoters, and ticket sales.\n\n## Authentication\n\nTwo auth methods are supported:\n- **Bearer Token (JWT)**: Set the `access_token` collection variable. Used by the \"User Auth\" requests.\n- **Admin API Key**: Set the `api_key` collection variable. Used by the \"Admin\" requests.\n\nThe collection default auth is Bearer Token. Requests that require admin API key override it at the request level.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://REPLACE_ME.execute-api.us-east-1.amazonaws.com",
+      "type": "string"
+    },
+    {
+      "key": "api_key",
+      "value": "YOUR_SUPER_ADMIN_API_KEY",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "YOUR_OIDC_ACCESS_TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "org_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "event_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ticket_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "slug",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "stripe_session_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "door_session_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "group_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Public",
+      "item": [
+        {
+          "name": "Get Org by Slug (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/orgs/{{slug}}",
+              "host": ["{{base_url}}"],
+              "path": ["orgs", "{{slug}}"]
+            },
+            "description": "Public — no auth required. Fetches organization profile by slug."
+          }
+        },
+        {
+          "name": "Get Org Published Events (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/orgs/{{slug}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["orgs", "{{slug}}", "events"]
+            },
+            "description": "Public — no auth required. Returns only published events for the org. Private fields (capacity, tickets_sold, status, guest_ticket_limit, guest_tickets_issued, collaborators, created_at, updated_at) are omitted."
+          }
+        },
+        {
+          "name": "Discover Events (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/discover/events",
+              "host": ["{{base_url}}"],
+              "path": ["discover", "events"]
+            },
+            "description": "Public — no auth required. Returns all published events. Private fields are omitted."
+          }
+        },
+        {
+          "name": "Discover Events by Org (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/discover/events?org_id={{org_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["discover", "events"],
+              "query": [
+                { "key": "org_id", "value": "{{org_id}}" }
+              ]
+            },
+            "description": "Public — no auth required. Filter published events by org. Private fields are omitted."
+          }
+        },
+        {
+          "name": "Discover Events by Date Range (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/discover/events?date_from=2026-04-01T00:00:00Z&date_to=2026-12-31T23:59:59Z",
+              "host": ["{{base_url}}"],
+              "path": ["discover", "events"],
+              "query": [
+                { "key": "date_from", "value": "2026-04-01T00:00:00Z" },
+                { "key": "date_to", "value": "2026-12-31T23:59:59Z" }
+              ]
+            },
+            "description": "Public — no auth required. Filter published events by date range. Private fields are omitted."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Checkout",
+      "item": [
+        {
+          "name": "Create Checkout Session (Public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.session_id) { pm.collectionVariables.set('stripe_session_id', json.session_id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{event_id}}\",\n  \"quantity\": 1,\n  \"customer_email\": \"buyer@example.com\",\n  \"success_url\": \"https://yourapp.com/tickets/success?session_id={CHECKOUT_SESSION_ID}\",\n  \"cancel_url\": \"https://yourapp.com/events/{{event_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/checkout/sessions",
+              "host": ["{{base_url}}"],
+              "path": ["checkout", "sessions"]
+            },
+            "description": "Public — no auth. Requires customer_email so Stripe can be prefilled and tickets attach to a DoorSplit user by email. Redirect to checkout_url."
+          }
+        },
+        {
+          "name": "Create Checkout Session (Authenticated)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.session_id) { pm.collectionVariables.set('stripe_session_id', json.session_id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{event_id}}\",\n  \"quantity\": 1,\n  \"success_url\": \"https://yourapp.com/tickets/success?session_id={CHECKOUT_SESSION_ID}\",\n  \"cancel_url\": \"https://yourapp.com/events/{{event_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/checkout/sessions",
+              "host": ["{{base_url}}"],
+              "path": ["checkout", "sessions"]
+            },
+            "description": "Authenticated — links the ticket to the logged-in user."
+          }
+        },
+        {
+          "name": "Get Checkout Session Status",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/checkout/sessions/{{stripe_session_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["checkout", "sessions", "{{stripe_session_id}}"]
+            },
+            "description": "Public — check payment status and get ticket info after Stripe redirect."
+          }
+        },
+        {
+          "name": "Fee Estimate",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{event_id}}\",\n  \"quantity\": 2\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/checkout/fee-estimate",
+              "host": ["{{base_url}}"],
+              "path": ["checkout", "fee-estimate"]
+            },
+            "description": "Public — no auth. Preview the fee breakdown before creating a checkout session. Shows face value, service fee, platform fee, Stripe fee, and buyer total."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Door Payment",
+      "item": [
+        {
+          "name": "Get Terminal Connection Token",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/terminal/connection-tokens",
+              "host": ["{{base_url}}"],
+              "path": ["terminal", "connection-tokens"]
+            },
+            "description": "Returns a Stripe Terminal ConnectionToken secret. The frontend passes this to the Terminal SDK on init (fetchConnectionToken callback). Required for Tap to Pay mode only."
+          }
+        },
+        {
+          "name": "Create Door Payment — QR Code (checkout)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.session_id) { pm.collectionVariables.set('door_session_id', json.session_id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2,\n  \"mode\": \"checkout\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/door-payment",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "door-payment"]
+            },
+            "description": "Door manager: create a Stripe Checkout Session (mode=checkout, the default). Returns a QR code data URI that the buyer scans to pay via Apple Pay, Google Pay, or card on their phone. The door_session_id variable is auto-set for polling."
+          }
+        },
+        {
+          "name": "Create Door Payment — Tap to Pay (terminal)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.payment_intent_id) { pm.collectionVariables.set('door_session_id', json.payment_intent_id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2,\n  \"mode\": \"tap_to_pay\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/door-payment",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "door-payment"]
+            },
+            "description": "Door manager: create a PaymentIntent for Stripe Terminal Tap to Pay (mode=tap_to_pay). Returns a client_secret — pass it to the Terminal SDK's collectPaymentMethod. The buyer taps their phone or contactless card on the door manager's device. The door_session_id variable is auto-set to the payment_intent_id for polling."
+          }
+        },
+        {
+          "name": "Poll Door Payment Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/door-payment/{{door_session_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "door-payment", "{{door_session_id}}", "status"]
+            },
+            "description": "Door manager: poll for payment completion. Works for both checkout (cs_…) and tap_to_pay (pi_…) IDs. Returns pending → processing → completed (with ticket IDs) or expired. Poll every 2–3 seconds. When status is 'completed', the buyer has paid and tickets have been issued — let them in."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get My Profile",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me"]
+            },
+            "description": "Returns the authenticated user's DoorSplit profile. The user_id is a stable UUID regardless of login method. Requires Bearer token."
+          }
+        },
+        {
+          "name": "Get My Linked Identities",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/users/me/identities",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me", "identities"]
+            },
+            "description": "Lists all identity providers (Google, email OTP, passkey) linked to your DoorSplit account. Identities are auto-linked when you log in with a new method that shares the same verified email."
+          }
+        },
+        {
+          "name": "Update My Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Jane\",\n  \"last_name\": \"Doe\",\n  \"phone\": \"+15551234567\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": ["{{base_url}}"],
+              "path": ["users", "me"]
+            },
+            "description": "Update your own profile. Requires Bearer token."
+          }
+        },
+        {
+          "name": "List Users (Admin)",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "X-Api-Key", "type": "string" },
+                { "key": "value", "value": "{{api_key}}", "type": "string" },
+                { "key": "in", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/users",
+              "host": ["{{base_url}}"],
+              "path": ["users"]
+            },
+            "description": "List all users. Requires super admin API key."
+          }
+        },
+        {
+          "name": "Get User",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["users", "{{user_id}}"]
+            },
+            "description": "Get user by ID. Users can view own profile; admin can view any."
+          }
+        },
+        {
+          "name": "Update User (Admin)",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "X-Api-Key", "type": "string" },
+                { "key": "value", "value": "{{api_key}}", "type": "string" },
+                { "key": "in", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Janet\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["users", "{{user_id}}"]
+            },
+            "description": "Update any user. Requires super admin API key."
+          }
+        },
+        {
+          "name": "Delete User (Admin)",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "X-Api-Key", "type": "string" },
+                { "key": "value", "value": "{{api_key}}", "type": "string" },
+                { "key": "in", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["users", "{{user_id}}"]
+            },
+            "description": "Delete a user. Requires super admin API key."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Organizations",
+      "item": [
+        {
+          "name": "Create Organization",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.org_id) { pm.collectionVariables.set('org_id', json.org_id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"The Midnight Club\",\n  \"type\": \"venue\",\n  \"description\": \"Downtown live music venue\",\n  \"website\": \"https://midnightclub.example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/organizations",
+              "host": ["{{base_url}}"],
+              "path": ["organizations"]
+            },
+            "description": "Create an organization. Any authenticated user can create one. If using Bearer token, you become org admin automatically."
+          }
+        },
+        {
+          "name": "List Organizations",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/organizations",
+              "host": ["{{base_url}}"],
+              "path": ["organizations"]
+            },
+            "description": "Admin: all orgs. User: only orgs you belong to."
+          }
+        },
+        {
+          "name": "Get Organization",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}"]
+            },
+            "description": "Requires org membership or admin."
+          }
+        },
+        {
+          "name": "Update Organization",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated description\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}"]
+            },
+            "description": "Requires org admin or super admin."
+          }
+        },
+        {
+          "name": "Add User to Organization",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{user_id}}\",\n  \"role\": \"admin\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/users",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "users"]
+            },
+            "description": "Requires org admin or super admin."
+          }
+        },
+        {
+          "name": "List Organization Users",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/users",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "users"]
+            },
+            "description": "Requires org membership or super admin."
+          }
+        },
+        {
+          "name": "Remove User from Organization",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "users", "{{user_id}}"]
+            },
+            "description": "Requires org admin or super admin."
+          }
+        },
+        {
+          "name": "Delete Organization (Admin)",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "X-Api-Key", "type": "string" },
+                { "key": "value", "value": "{{api_key}}", "type": "string" },
+                { "key": "in", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}"]
+            },
+            "description": "Requires super admin API key."
+          }
+        },
+        {
+          "name": "Request Logo Upload URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content_type\": \"image/png\",\n  \"file_size\": 102400\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/logo",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "logo"]
+            },
+            "description": "Requires org admin or super admin."
+          }
+        },
+        {
+          "name": "Get Logo URL",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/logo",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "logo"]
+            },
+            "description": "Requires org membership or super admin."
+          }
+        },
+        {
+          "name": "Delete Logo",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/logo",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "logo"]
+            },
+            "description": "Requires org admin or super admin."
+          }
+        },
+        {
+          "name": "Request Org Image Upload URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content_type\": \"image/jpeg\",\n  \"file_size\": 512000\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/image",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "image"]
+            },
+            "description": "Hero / band / venue photo (separate from logo). Requires org admin. PUT file to upload_url with matching Content-Type."
+          }
+        },
+        {
+          "name": "Get Org Image URL",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/image",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "image"]
+            },
+            "description": "Requires org membership or super admin."
+          }
+        },
+        {
+          "name": "Delete Org Image",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/image",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "image"]
+            },
+            "description": "Requires org admin or super admin."
+          }
+        },
+        {
+          "name": "Start Stripe Connect Onboarding",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_url\": \"https://yourapp.com/orgs/{{org_id}}/settings/stripe?refresh=true\",\n  \"return_url\": \"https://yourapp.com/orgs/{{org_id}}/settings/stripe?onboarding=complete\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/stripe-connect",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "stripe-connect"]
+            },
+            "description": "Requires org admin. Creates a Stripe Connected Account and returns an onboarding URL. Redirect the org admin to complete onboarding."
+          }
+        },
+        {
+          "name": "Get Stripe Connect Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/stripe-connect",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "stripe-connect"]
+            },
+            "description": "Requires org admin. Returns whether the org has connected a Stripe account and its onboarding status."
+          }
+        },
+        {
+          "name": "Request Instant Payout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{event_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/organizations/{{org_id}}/payouts/instant",
+              "host": ["{{base_url}}"],
+              "path": ["organizations", "{{org_id}}", "payouts", "instant"]
+            },
+            "description": "Requires org admin. Triggers immediate transfer of ticket revenue for an event to the org's Stripe account. 3% convenience fee is deducted. Standard payouts on event completion are free."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search",
+      "item": [
+        {
+          "name": "Search Organizations",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/search/organizations?q=midnight",
+              "host": ["{{base_url}}"],
+              "path": ["search", "organizations"],
+              "query": [
+                { "key": "q", "value": "midnight" }
+              ]
+            },
+            "description": "Authenticated — search organizations by name or slug. Min 2 characters. Returns org_id, name, slug, type."
+          }
+        },
+        {
+          "name": "Search Users",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/search/users?q=jane",
+              "host": ["{{base_url}}"],
+              "path": ["search", "users"],
+              "query": [
+                { "key": "q", "value": "jane" }
+              ]
+            },
+            "description": "Authenticated — search users by email or name. Min 2 characters. Returns user_id, email, first_name, last_name."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "item": [
+        {
+          "name": "Create Event",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.event_id) { pm.collectionVariables.set('event_id', json.event_id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Friday Night Rock\",\n  \"org_id\": \"{{org_id}}\",\n  \"description\": \"Live rock music with local bands\",\n  \"venue\": \"The Midnight Club\",\n  \"venue_address\": \"123 Main St, Anytown, USA\",\n  \"event_date\": \"2026-05-15T20:00:00Z\",\n  \"door_time\": \"19:00\",\n  \"start_time\": \"20:00\",\n  \"end_time\": \"23:00\",\n  \"price\": 25.00,\n  \"tier1_price\": 15.00,\n  \"tier1_end_date\": \"2026-04-15T23:59:59Z\",\n  \"tier2_price\": 20.00,\n  \"tier2_end_date\": \"2026-05-10T23:59:59Z\",\n  \"currency\": \"USD\",\n  \"capacity\": 200\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["events"]
+            },
+            "description": "Requires org admin of the event's org, or super admin."
+          }
+        },
+        {
+          "name": "List Events (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["events"]
+            },
+            "description": "Public — no auth required. Returns public fields only (private fields like capacity, tickets_sold, status, guest_ticket_limit, guest_tickets_issued, created_at, updated_at are omitted)."
+          }
+        },
+        {
+          "name": "List Events (Authenticated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/events",
+              "host": ["{{base_url}}"],
+              "path": ["events"]
+            },
+            "description": "Authenticated — returns full event data (including private fields) for events where the caller is an org admin or event collaborator. Other events still return public fields only."
+          }
+        },
+        {
+          "name": "List Events by Org (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/events?org_id={{org_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["events"],
+              "query": [
+                { "key": "org_id", "value": "{{org_id}}" }
+              ]
+            },
+            "description": "Public — no auth required. Returns public fields only."
+          }
+        },
+        {
+          "name": "Get Event (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}"]
+            },
+            "description": "Public — no auth required. Returns public fields only (private fields and collaborators are omitted)."
+          }
+        },
+        {
+          "name": "Get Event (Authenticated)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}"]
+            },
+            "description": "Authenticated — if the caller is an org admin or event collaborator, returns all fields including private data (capacity, tickets_sold, status, guest_ticket_limit, guest_tickets_issued, created_at, updated_at) and the collaborators list."
+          }
+        },
+        {
+          "name": "Update Event",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"published\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}"]
+            },
+            "description": "Requires event collaborator, org admin, or super admin. Setting status to 'completed' triggers revenue payouts to collaborator organizations based on their revenue_share_percent."
+          }
+        },
+        {
+          "name": "Complete Event (Trigger Payouts)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}"]
+            },
+            "description": "Sets event status to 'completed' which triggers Stripe revenue payouts. Total ticket revenue is calculated from all non-cancelled tickets and distributed to collaborator organizations based on their revenue_share_percent. The owner org receives the remainder. Payouts are idempotent — only triggered once per event."
+          }
+        },
+        {
+          "name": "Add User Collaborator",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": \"{{user_id}}\",\n  \"role\": \"manager\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/collaborators",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "collaborators"]
+            },
+            "description": "Requires event access."
+          }
+        },
+        {
+          "name": "Add Org Collaborator",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"org_id\": \"{{org_id}}\",\n  \"role\": \"admin\",\n  \"revenue_share_percent\": 30\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/collaborators",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "collaborators"]
+            },
+            "description": "Requires event access. revenue_share_percent sets what % of ticket revenue this org receives."
+          }
+        },
+        {
+          "name": "List Collaborators",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/collaborators",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "collaborators"]
+            },
+            "description": "Requires event access."
+          }
+        },
+        {
+          "name": "Update Collaborator Role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"admin\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/collaborators/user:{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "collaborators", "user:{{user_id}}"]
+            },
+            "description": "Requires event access."
+          }
+        },
+        {
+          "name": "Remove Collaborator",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/collaborators/user:{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "collaborators", "user:{{user_id}}"]
+            },
+            "description": "Requires event access."
+          }
+        },
+        {
+          "name": "Delete Event",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}"]
+            },
+            "description": "Requires event admin, org admin, or super admin."
+          }
+        },
+        {
+          "name": "Request Poster Upload URL",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content_type\": \"image/jpeg\",\n  \"file_size\": 204800\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/poster",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "poster"]
+            },
+            "description": "Requires event access."
+          }
+        },
+        {
+          "name": "Get Poster URL",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/poster",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "poster"]
+            },
+            "description": "Requires event access."
+          }
+        },
+        {
+          "name": "Delete Poster",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/poster",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "poster"]
+            },
+            "description": "Requires event access."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Tickets",
+      "item": [
+        {
+          "name": "Purchase Ticket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.ticket_id) { pm.collectionVariables.set('ticket_id', json.ticket_id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{event_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/tickets",
+              "host": ["{{base_url}}"],
+              "path": ["tickets"]
+            },
+            "description": "With Bearer token: purchases for yourself (user_id from JWT). With admin key: provide user_id in body."
+          }
+        },
+        {
+          "name": "Purchase Ticket (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.ticket_id) { pm.collectionVariables.set('ticket_id', json.ticket_id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "X-Api-Key", "type": "string" },
+                { "key": "value", "value": "{{api_key}}", "type": "string" },
+                { "key": "in", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{event_id}}\",\n  \"user_id\": \"{{user_id}}\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/tickets",
+              "host": ["{{base_url}}"],
+              "path": ["tickets"]
+            },
+            "description": "Admin version: requires event_id and user_id in body."
+          }
+        },
+        {
+          "name": "List My Tickets",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tickets",
+              "host": ["{{base_url}}"],
+              "path": ["tickets"]
+            },
+            "description": "With Bearer token: returns your own tickets only."
+          }
+        },
+        {
+          "name": "List All Tickets (Admin)",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "X-Api-Key", "type": "string" },
+                { "key": "value", "value": "{{api_key}}", "type": "string" },
+                { "key": "in", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tickets",
+              "host": ["{{base_url}}"],
+              "path": ["tickets"]
+            },
+            "description": "Admin: returns all tickets."
+          }
+        },
+        {
+          "name": "List Tickets by Event (Admin)",
+          "request": {
+            "auth": {
+              "type": "apikey",
+              "apikey": [
+                { "key": "key", "value": "X-Api-Key", "type": "string" },
+                { "key": "value", "value": "{{api_key}}", "type": "string" },
+                { "key": "in", "value": "header", "type": "string" }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tickets?event_id={{event_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["tickets"],
+              "query": [
+                { "key": "event_id", "value": "{{event_id}}" }
+              ]
+            },
+            "description": "Admin: filter tickets by event."
+          }
+        },
+        {
+          "name": "Get Ticket",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tickets/{{ticket_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["tickets", "{{ticket_id}}"]
+            },
+            "description": "Users can view own tickets. Admin can view any."
+          }
+        },
+        {
+          "name": "Validate Ticket (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/tickets/{{ticket_id}}/validate",
+              "host": ["{{base_url}}"],
+              "path": ["tickets", "{{ticket_id}}", "validate"]
+            },
+            "description": "Public — no auth required."
+          }
+        },
+        {
+          "name": "Scan Ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/tickets/{{ticket_id}}/scan",
+              "host": ["{{base_url}}"],
+              "path": ["tickets", "{{ticket_id}}", "scan"]
+            },
+            "description": "Requires event collaborator, org admin, or super admin. scanned_by defaults to authenticated user."
+          }
+        },
+        {
+          "name": "Cancel Ticket",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/tickets/{{ticket_id}}/cancel",
+              "host": ["{{base_url}}"],
+              "path": ["tickets", "{{ticket_id}}", "cancel"]
+            },
+            "description": "Users can cancel own tickets. Admin can cancel any."
+          }
+        },
+        {
+          "name": "Issue Guest Ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"guest@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/events/{{event_id}}/guest-tickets",
+              "host": ["{{base_url}}"],
+              "path": ["events", "{{event_id}}", "guest-tickets"]
+            },
+            "description": "Requires event collaborator, org admin, or super admin. Accepts an email address — if the email belongs to an existing user the ticket is linked to their account; otherwise a new guest user is created. issued_by defaults to authenticated user."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ticket Groups",
+      "item": [
+        {
+          "name": "Get Ticket Group",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/ticket-groups/{{group_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["ticket-groups", "{{group_id}}"]
+            },
+            "description": "Public — no auth required. Returns group summary: total tickets, valid/used/cancelled counts, and individual ticket statuses. The door scanner calls this after reading the group QR code."
+          }
+        },
+        {
+          "name": "Scan Ticket Group (Partial Admit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"count\": 2\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/ticket-groups/{{group_id}}/scan",
+              "host": ["{{base_url}}"],
+              "path": ["ticket-groups", "{{group_id}}", "scan"]
+            },
+            "description": "Door person: admit N people from a ticket group. Scans the group QR, sees e.g. '3 tickets, 3 remaining', admits 2 → 1 remaining. The QR stays valid for the remaining ticket(s). Requires event collaborator, org admin, or super admin."
+          }
+        }
+      ]
+    }
+  ]
+}
