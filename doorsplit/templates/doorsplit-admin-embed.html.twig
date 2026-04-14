@@ -1,0 +1,85 @@
+{#
+/**
+ * @file
+ * DoorSplit embed widget reference / snippet page.
+ *
+ * Variables:
+ * - organizations: array of org objects
+ */
+#}
+<div class="doorsplit-admin doorsplit-embed-page">
+  <h3>{{ 'Embed DoorSplit Events on Your Site'|t }}</h3>
+
+  <p>{{ 'Use the DoorSplit Events block to display events on any page. Go to <strong>Structure &rarr; Block layout</strong> and place the <em>DoorSplit Events</em> block.'|t }}</p>
+
+  <hr />
+
+  <h4>{{ 'Your Organizations'|t }}</h4>
+  {% if organizations is empty %}
+    <p class="doorsplit-muted">{{ 'No organizations found. Create one first.'|t }}</p>
+  {% else %}
+    <table class="doorsplit-table">
+      <thead>
+        <tr>
+          <th>{{ 'Organization'|t }}</th>
+          <th>{{ 'Org ID (for block config)'|t }}</th>
+          <th>{{ 'Embed Snippet (for custom templates)'|t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for org in organizations %}
+          <tr>
+            <td><strong>{{ org.name }}</strong></td>
+            <td><code>{{ org.org_id }}</code></td>
+            <td>
+              <div class="doorsplit-snippet">
+                <code>&lt;div id="doorsplit-events"&gt;&lt;/div&gt;<br />&lt;script src="https://doorsplit.app/embed.js"<br />&nbsp;&nbsp;data-doorsplit<br />&nbsp;&nbsp;data-org-id="{{ org.org_id }}"<br />&nbsp;&nbsp;data-container="doorsplit-events"<br />&nbsp;&nbsp;async&gt;&lt;/script&gt;</code>
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <hr />
+
+  <h4>{{ 'Embed Widget Attributes'|t }}</h4>
+  <table class="doorsplit-table">
+    <thead>
+      <tr>
+        <th>{{ 'Attribute'|t }}</th>
+        <th>{{ 'Description'|t }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>data-org-id</code></td>
+        <td>{{ 'Show all upcoming events for an organization'|t }}</td>
+      </tr>
+      <tr>
+        <td><code>data-event-id</code></td>
+        <td>{{ 'Show a single event'|t }}</td>
+      </tr>
+      <tr>
+        <td><code>data-theme</code></td>
+        <td>{{ '"light" (default) or "dark"'|t }}</td>
+      </tr>
+      <tr>
+        <td><code>data-container</code></td>
+        <td>{{ 'ID of the target DOM element'|t }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <hr />
+
+  <h4>{{ 'Single Event Snippet'|t }}</h4>
+  <div class="doorsplit-snippet">
+    <code>&lt;div id="doorsplit-events"&gt;&lt;/div&gt;<br />&lt;script src="https://doorsplit.app/embed.js"<br />&nbsp;&nbsp;data-doorsplit<br />&nbsp;&nbsp;data-event-id="EVENT_ID"<br />&nbsp;&nbsp;data-container="doorsplit-events"<br />&nbsp;&nbsp;async&gt;&lt;/script&gt;</code>
+  </div>
+
+  <hr />
+
+  <p>{{ 'For more information, visit the <a href="https://doorsplit.app/docs#embed-widget" target="_blank" rel="noopener">DoorSplit Embed Widget documentation</a>.'|t }}</p>
+</div>

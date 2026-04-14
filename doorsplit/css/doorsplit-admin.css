@@ -1,0 +1,220 @@
+/* DoorSplit — Admin styles */
+
+.doorsplit-admin {
+  max-width: 960px;
+}
+
+/* Header with icon */
+.doorsplit-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.doorsplit-header__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+}
+
+.doorsplit-header h2 {
+  margin: 0;
+}
+
+/* Connection page */
+.doorsplit-connection {
+  background: #fff;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 24px;
+}
+
+.doorsplit-connection--connected {
+  border-left: 4px solid #16a34a;
+}
+
+.doorsplit-connection__status {
+  margin-bottom: 16px;
+}
+
+.doorsplit-connection__badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.doorsplit-connection__badge--connected {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.doorsplit-connection__user table {
+  margin-bottom: 16px;
+}
+
+.doorsplit-connection__user th {
+  text-align: left;
+  padding-right: 16px;
+  font-weight: 600;
+  color: #71717a;
+  white-space: nowrap;
+}
+
+.doorsplit-connection__user td {
+  padding: 2px 0;
+}
+
+.doorsplit-connection--login {
+  border-left: 4px solid #c3622b;
+}
+
+#doorsplit-login-container {
+  margin: 16px 0;
+  min-height: 100px;
+}
+
+/* Tables */
+.doorsplit-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 24px;
+}
+
+.doorsplit-table th,
+.doorsplit-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e4e4e7;
+  vertical-align: top;
+}
+
+.doorsplit-table th {
+  background: #f4f4f5;
+  font-weight: 600;
+  color: #3f3f46;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.doorsplit-table tbody tr:hover {
+  background: #fafafa;
+}
+
+/* Badges */
+.doorsplit-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.doorsplit-badge--band       { background: #ede9fe; color: #5b21b6; }
+.doorsplit-badge--promoter   { background: #fef3c7; color: #92400e; }
+.doorsplit-badge--venue      { background: #dbeafe; color: #1e40af; }
+.doorsplit-badge--company    { background: #e0e7ff; color: #3730a3; }
+.doorsplit-badge--other      { background: #f4f4f5; color: #3f3f46; }
+.doorsplit-badge--published  { background: #dcfce7; color: #166534; }
+.doorsplit-badge--draft      { background: #f4f4f5; color: #71717a; }
+.doorsplit-badge--cancelled  { background: #fee2e2; color: #991b1b; }
+.doorsplit-badge--completed  { background: #dbeafe; color: #1e40af; }
+
+/* Toolbar */
+.doorsplit-toolbar {
+  margin-bottom: 16px;
+}
+
+/* Empty state */
+.doorsplit-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: #71717a;
+  background: #fafafa;
+  border: 1px dashed #d4d4d8;
+  border-radius: 8px;
+}
+
+/* Muted text */
+.doorsplit-muted {
+  color: #a1a1aa;
+}
+
+/* Snippets */
+.doorsplit-snippet {
+  background: #1e1e2e;
+  color: #cdd6f4;
+  padding: 12px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  overflow-x: auto;
+  line-height: 1.6;
+}
+
+.doorsplit-snippet code {
+  background: none;
+  color: inherit;
+  font-size: inherit;
+}
+
+/* Org switcher */
+.doorsplit-org-switcher {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.doorsplit-org-switcher label {
+  font-weight: 600;
+}
+
+.doorsplit-org-switcher select {
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid #d4d4d8;
+}
+
+/* Actions column */
+.doorsplit-actions {
+  white-space: nowrap;
+}
+
+/* Button overrides for Drupal admin */
+.doorsplit-admin .button--small {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.doorsplit-admin .button--danger,
+.doorsplit-admin a.button--danger {
+  background: #dc2626;
+  color: #fff;
+  border-color: #dc2626;
+}
+
+.doorsplit-admin .button--danger:hover,
+.doorsplit-admin a.button--danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+/* Not connected message */
+.doorsplit-not-connected {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 16px 20px;
+}
+
+/* Embed page */
+.doorsplit-embed-page hr {
+  border: 0;
+  border-top: 1px solid #e4e4e7;
+  margin: 24px 0;
+}

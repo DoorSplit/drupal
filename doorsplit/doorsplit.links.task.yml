@@ -1,0 +1,22 @@
+doorsplit.admin:
+  title: 'Connection'
+  route_name: doorsplit.admin
+  base_route: doorsplit.admin
+
+doorsplit.organizations:
+  title: 'Organizations'
+  route_name: doorsplit.organizations
+  base_route: doorsplit.admin
+  weight: 10
+
+doorsplit.events:
+  title: 'Events'
+  route_name: doorsplit.events
+  base_route: doorsplit.admin
+  weight: 20
+
+doorsplit.embed:
+  title: 'Embed Widget'
+  route_name: doorsplit.embed
+  base_route: doorsplit.admin
+  weight: 30

@@ -1,0 +1,6 @@
+doorsplit.admin:
+  title: 'DoorSplit'
+  route_name: doorsplit.admin
+  parent: system.admin_config_services
+  description: 'Manage your DoorSplit connection, organizations, and events.'
+  weight: 10

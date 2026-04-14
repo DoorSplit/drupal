@@ -1,0 +1,9 @@
+name: DoorSplit
+type: module
+description: 'Manage your DoorSplit organizations and events, and embed upcoming event listings with ticket links on your Drupal site.'
+package: DoorSplit
+core_version_requirement: ^9 || ^10 || ^11
+php: 7.4
+configure: doorsplit.admin
+dependencies:
+  - drupal:block

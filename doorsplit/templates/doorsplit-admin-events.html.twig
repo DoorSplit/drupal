@@ -1,0 +1,92 @@
+{#
+/**
+ * @file
+ * DoorSplit admin events list.
+ *
+ * Variables:
+ * - events: array of event objects
+ * - organizations: array of org objects
+ * - current_org_id: string
+ * - create_url: string
+ */
+#}
+<div class="doorsplit-admin">
+  {% if organizations|length > 1 %}
+    <div class="doorsplit-org-switcher">
+      <label for="doorsplit-org-select">{{ 'Organization:'|t }}</label>
+      <select id="doorsplit-org-select" onchange="window.location.href='{{ path('doorsplit.events') }}?org_id=' + this.value;">
+        {% for org in organizations %}
+          <option value="{{ org.org_id }}" {{ current_org_id == org.org_id ? 'selected' : '' }}>
+            {{ org.name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+  {% endif %}
+
+  <div class="doorsplit-toolbar">
+    <a href="{{ create_url }}" class="button button--primary">{{ '+ Create Event'|t }}</a>
+  </div>
+
+  {% if events is empty %}
+    <div class="doorsplit-empty">
+      <p>{{ 'No events found for this organization.'|t }}</p>
+    </div>
+  {% else %}
+    <table class="doorsplit-table">
+      <thead>
+        <tr>
+          <th>{{ 'Event'|t }}</th>
+          <th>{{ 'Venue'|t }}</th>
+          <th>{{ 'Date'|t }}</th>
+          <th>{{ 'Price'|t }}</th>
+          <th>{{ 'Status'|t }}</th>
+          <th>{{ 'Tickets'|t }}</th>
+          <th>{{ 'Actions'|t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for event in events %}
+          <tr>
+            <td>
+              <strong>{{ event.name }}</strong>
+              {% if event.description %}
+                <br /><small class="doorsplit-muted">{{ event.description|length > 60 ? event.description|slice(0, 60) ~ '…' : event.description }}</small>
+              {% endif %}
+            </td>
+            <td>{{ event.venue }}</td>
+            <td>
+              {% if event.event_date %}
+                {{ event.event_date|slice(0, 10) }}
+              {% endif %}
+              {% if event.door_time %}
+                <br /><small>{{ 'Doors:'|t }} {{ event.door_time }}</small>
+              {% endif %}
+            </td>
+            <td>
+              ${{ event.price }}
+              {% if event.tier1_price %}
+                <br /><small class="doorsplit-muted">{{ 'Tier 1:'|t }} ${{ event.tier1_price }}</small>
+              {% endif %}
+            </td>
+            <td>
+              {% set status = event.status|default('published') %}
+              <span class="doorsplit-badge doorsplit-badge--{{ status }}">{{ status }}</span>
+            </td>
+            <td>
+              {% if event.tickets_sold is defined %}
+                {{ event.tickets_sold }}{% if event.capacity %}/{{ event.capacity }}{% endif %}
+              {% else %}
+                <span class="doorsplit-muted">&mdash;</span>
+              {% endif %}
+            </td>
+            <td class="doorsplit-actions">
+              <a href="{{ path('doorsplit.event_edit', { 'event_id': event.event_id }) }}" class="button button--small">{{ 'Edit'|t }}</a>
+              <a href="{{ path('doorsplit.event_delete', { 'event_id': event.event_id }) }}" class="button button--small button--danger">{{ 'Delete'|t }}</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>

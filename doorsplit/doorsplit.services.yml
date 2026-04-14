@@ -1,0 +1,4 @@
+services:
+  doorsplit.api_client:
+    class: Drupal\doorsplit\Service\DoorsplitApiClient
+    arguments: ['@http_client', '@state', '@logger.factory']

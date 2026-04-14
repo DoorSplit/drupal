@@ -1,0 +1,4 @@
+administer doorsplit:
+  title: 'Administer DoorSplit'
+  description: 'Manage DoorSplit connection, organizations, and events.'
+  restrict access: true

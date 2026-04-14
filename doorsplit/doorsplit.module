@@ -1,0 +1,42 @@
+<?php
+
+/**
+ * @file
+ * DoorSplit module hooks.
+ */
+
+/**
+ * Implements hook_theme().
+ */
+function doorsplit_theme($existing, $type, $theme, $path) {
+  return [
+    'doorsplit_admin_connection' => [
+      'variables' => [
+        'is_authenticated' => FALSE,
+        'user_info' => NULL,
+        'disconnect_url' => '',
+        'save_token_url' => '',
+        'icon_url' => '',
+      ],
+    ],
+    'doorsplit_admin_organizations' => [
+      'variables' => [
+        'organizations' => [],
+        'create_url' => '',
+      ],
+    ],
+    'doorsplit_admin_events' => [
+      'variables' => [
+        'events' => [],
+        'organizations' => [],
+        'current_org_id' => '',
+        'create_url' => '',
+      ],
+    ],
+    'doorsplit_admin_embed' => [
+      'variables' => [
+        'organizations' => [],
+      ],
+    ],
+  ];
+}

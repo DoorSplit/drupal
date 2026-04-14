@@ -1,0 +1,95 @@
+doorsplit.admin:
+  path: '/admin/config/services/doorsplit'
+  defaults:
+    _controller: '\Drupal\doorsplit\Controller\DoorsplitAdminController::connectionPage'
+    _title: 'DoorSplit'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.disconnect:
+  path: '/admin/config/services/doorsplit/disconnect'
+  defaults:
+    _form: '\Drupal\doorsplit\Form\DisconnectForm'
+    _title: 'Disconnect from DoorSplit'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.save_token:
+  path: '/admin/config/services/doorsplit/save-token'
+  defaults:
+    _controller: '\Drupal\doorsplit\Controller\DoorsplitAdminController::saveToken'
+  requirements:
+    _permission: 'administer doorsplit'
+  methods: [POST]
+
+doorsplit.organizations:
+  path: '/admin/config/services/doorsplit/organizations'
+  defaults:
+    _controller: '\Drupal\doorsplit\Controller\DoorsplitAdminController::organizationsPage'
+    _title: 'Organizations'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.organization_create:
+  path: '/admin/config/services/doorsplit/organizations/create'
+  defaults:
+    _form: '\Drupal\doorsplit\Form\OrganizationForm'
+    _title: 'Create Organization'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.organization_edit:
+  path: '/admin/config/services/doorsplit/organizations/{org_id}/edit'
+  defaults:
+    _form: '\Drupal\doorsplit\Form\OrganizationForm'
+    _title: 'Edit Organization'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.events:
+  path: '/admin/config/services/doorsplit/events'
+  defaults:
+    _controller: '\Drupal\doorsplit\Controller\DoorsplitAdminController::eventsPage'
+    _title: 'Events'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.event_create:
+  path: '/admin/config/services/doorsplit/events/create'
+  defaults:
+    _form: '\Drupal\doorsplit\Form\EventForm'
+    _title: 'Create Event'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.event_edit:
+  path: '/admin/config/services/doorsplit/events/{event_id}/edit'
+  defaults:
+    _form: '\Drupal\doorsplit\Form\EventForm'
+    _title: 'Edit Event'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.event_delete:
+  path: '/admin/config/services/doorsplit/events/{event_id}/delete'
+  defaults:
+    _form: '\Drupal\doorsplit\Form\EventDeleteForm'
+    _title: 'Delete Event'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.embed:
+  path: '/admin/config/services/doorsplit/embed'
+  defaults:
+    _controller: '\Drupal\doorsplit\Controller\DoorsplitAdminController::embedPage'
+    _title: 'Embed Widget'
+  requirements:
+    _permission: 'administer doorsplit'
+
+doorsplit.api_proxy:
+  path: '/admin/config/services/doorsplit/api-proxy'
+  defaults:
+    _controller: '\Drupal\doorsplit\Controller\DoorsplitAdminController::apiProxy'
+  requirements:
+    _permission: 'administer doorsplit'
+  methods: [POST]

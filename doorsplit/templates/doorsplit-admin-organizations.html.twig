@@ -1,0 +1,58 @@
+{#
+/**
+ * @file
+ * DoorSplit admin organizations list.
+ *
+ * Variables:
+ * - organizations: array of org objects
+ * - create_url: string
+ */
+#}
+<div class="doorsplit-admin">
+  <div class="doorsplit-toolbar">
+    <a href="{{ create_url }}" class="button button--primary">{{ '+ Create Organization'|t }}</a>
+  </div>
+
+  {% if organizations is empty %}
+    <div class="doorsplit-empty">
+      <p>{{ "You don't have any organizations yet. Create one to get started."|t }}</p>
+    </div>
+  {% else %}
+    <table class="doorsplit-table">
+      <thead>
+        <tr>
+          <th>{{ 'Name'|t }}</th>
+          <th>{{ 'Type'|t }}</th>
+          <th>{{ 'Slug'|t }}</th>
+          <th>{{ 'Website'|t }}</th>
+          <th>{{ 'Actions'|t }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for org in organizations %}
+          <tr>
+            <td>
+              <strong>{{ org.name }}</strong>
+              {% if org.description %}
+                <br /><small class="doorsplit-muted">{{ org.description|length > 80 ? org.description|slice(0, 80) ~ '…' : org.description }}</small>
+              {% endif %}
+            </td>
+            <td><span class="doorsplit-badge doorsplit-badge--{{ org.type }}">{{ org.type }}</span></td>
+            <td><code>{{ org.slug }}</code></td>
+            <td>
+              {% if org.website %}
+                <a href="{{ org.website }}" target="_blank" rel="noopener">{{ org.website|replace({'https://': '', 'http://': ''})|slice(0, 30) }}</a>
+              {% else %}
+                <span class="doorsplit-muted">&mdash;</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ path('doorsplit.organization_edit', { 'org_id': org.org_id }) }}" class="button button--small">{{ 'Edit'|t }}</a>
+              <a href="{{ path('doorsplit.events', { 'org_id': org.org_id }) }}" class="button button--small">{{ 'Events'|t }}</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</div>

@@ -1,0 +1,13 @@
+<?php
+
+/**
+ * @file
+ * Install, update, and uninstall functions for the DoorSplit module.
+ */
+
+/**
+ * Implements hook_uninstall().
+ */
+function doorsplit_uninstall() {
+  \Drupal::state()->delete('doorsplit.access_token');
+}

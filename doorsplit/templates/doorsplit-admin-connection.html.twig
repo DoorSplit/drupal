@@ -1,0 +1,104 @@
+{#
+/**
+ * @file
+ * DoorSplit admin connection page — login via EngagePlus or show connected state.
+ *
+ * Variables:
+ * - is_authenticated: bool
+ * - user_info: array|null (user profile from /users/me)
+ * - disconnect_url: string
+ * - save_token_url: string
+ * - icon_url: string
+ */
+#}
+<div class="doorsplit-admin">
+  <div class="doorsplit-header">
+    {% if icon_url %}
+      <img src="{{ icon_url }}" alt="DoorSplit" class="doorsplit-header__icon" />
+    {% endif %}
+    <h2>{{ 'DoorSplit'|t }}</h2>
+  </div>
+
+  {% if is_authenticated %}
+    <div class="doorsplit-connection doorsplit-connection--connected">
+      <div class="doorsplit-connection__status">
+        <span class="doorsplit-connection__badge doorsplit-connection__badge--connected">{{ 'Connected'|t }}</span>
+      </div>
+
+      {% if user_info %}
+        <div class="doorsplit-connection__user">
+          <table>
+            {% if user_info.email %}
+              <tr>
+                <th>{{ 'Email'|t }}</th>
+                <td>{{ user_info.email }}</td>
+              </tr>
+            {% endif %}
+            {% if user_info.first_name or user_info.last_name %}
+              <tr>
+                <th>{{ 'Name'|t }}</th>
+                <td>{{ user_info.first_name }} {{ user_info.last_name }}</td>
+              </tr>
+            {% endif %}
+            {% if user_info.user_id %}
+              <tr>
+                <th>{{ 'User ID'|t }}</th>
+                <td><code>{{ user_info.user_id }}</code></td>
+              </tr>
+            {% endif %}
+          </table>
+        </div>
+      {% endif %}
+
+      <a href="{{ disconnect_url }}" class="button button--danger">{{ 'Disconnect'|t }}</a>
+    </div>
+
+  {% else %}
+    <div class="doorsplit-connection doorsplit-connection--login">
+      <p>{{ 'Sign in with your DoorSplit account to manage organizations and events.'|t }}</p>
+
+      <div id="doorsplit-login-container"></div>
+      <div id="doorsplit-login-status" class="messages messages--error" style="display:none;"></div>
+
+      <script src="https://doorsplit.auth.engageplus.id/widget.js" defer></script>
+      <script>
+        (function () {
+          function initWidget() {
+            if (typeof EngagePlus === 'undefined') {
+              setTimeout(initWidget, 200);
+              return;
+            }
+            EngagePlus.init({
+              redirectUri: window.location.href,
+              autoShow: false,
+              onSuccess: function (payload) {
+                var tokens = payload.tokens || payload;
+                var token = tokens.access_token || tokens.accessToken || '';
+                if (!token) {
+                  var el = document.getElementById('doorsplit-login-status');
+                  el.textContent = 'Login succeeded but no access token received.';
+                  el.style.display = '';
+                  return;
+                }
+                fetch('{{ save_token_url }}', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ token: token })
+                }).then(function () {
+                  window.location.reload();
+                });
+              },
+              onError: function (err) {
+                var el = document.getElementById('doorsplit-login-status');
+                el.textContent = 'Login failed: ' + (err.message || err);
+                el.style.display = '';
+              }
+            });
+            EngagePlus.show('#doorsplit-login-container');
+          }
+          initWidget();
+        })();
+      </script>
+    </div>
+  {% endif %}
+</div>
