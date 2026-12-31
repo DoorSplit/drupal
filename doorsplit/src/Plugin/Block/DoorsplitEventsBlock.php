@@ -97,7 +97,7 @@ class DoorsplitEventsBlock extends BlockBase {
 
     return [
       '#markup' => '<div id="' . htmlspecialchars($container_id, ENT_QUOTES) . '"></div>'
-        . '<script src="https://doorsplit.app/embed.js"' . $attr_string . ' async></script>',
+        . '<script src="https://api.doorsplit.app/widget/v1/embed.js"' . $attr_string . ' async></script>',
       '#allowed_tags' => ['div', 'script'],
       '#cache' => [
         'max-age' => 0,

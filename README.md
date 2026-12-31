@@ -53,7 +53,7 @@ You can also embed events directly in any Twig template or custom HTML:
 **All events for an organization:**
 ```html
 <div id="doorsplit-events"></div>
-<script src="https://doorsplit.app/embed.js"
+<script src="https://api.doorsplit.app/widget/v1/embed.js"
   data-doorsplit
   data-org-id="YOUR_ORG_ID"
   data-container="doorsplit-events"
@@ -63,7 +63,7 @@ You can also embed events directly in any Twig template or custom HTML:
 **Single event:**
 ```html
 <div id="doorsplit-events"></div>
-<script src="https://doorsplit.app/embed.js"
+<script src="https://api.doorsplit.app/widget/v1/embed.js"
   data-doorsplit
   data-event-id="EVENT_ID"
   data-container="doorsplit-events"
@@ -85,7 +85,7 @@ This module communicates with:
 
 - **DoorSplit API** (`https://api.doorsplit.app`) — event and organization management. [API docs](https://doorsplit.app/docs)
 - **EngagePlus** (`https://doorsplit.auth.engageplus.id`) — authentication widget. [EngagePlus](https://engageplus.id)
-- **DoorSplit Embed** (`https://doorsplit.app/embed.js`) — frontend event cards.
+- **DoorSplit Embed** (`https://api.doorsplit.app/widget/v1/embed.js`) — frontend event cards.
 
 No user data is stored in your Drupal database beyond an encrypted access token in the state system.
 
